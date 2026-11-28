@@ -13,9 +13,10 @@ Every model starts from the same base: the L2 **ZODI HDU** — the pipeline's
 zodiacal-light model of the cutout — is the initial background, and each model
 *refines it in place* (a model returns `zodi` plus its own correction, so the
 ZODI estimate is never discarded). Selection is `config.bkg_model`, one of
-`photutils`, `cwave+photutils`, `plane`, `none`. The fit always excludes bad
-pixels: flagged (`MASKBITS`), source-flagged (used only to mask the fit, never
-the photometry), and non-finite/non-positive `VARIANCE`.
+`photutils`, `cwave+photutils`, `plane`, `none`. The background fit always
+excludes the pixels in `BKG_MASKBITS` (bad pixels plus `OVERFLOW`, `OUTLIER`,
+`SOURCE` and `TRANSIENT`, as the SPHEREx pipeline does; these extra flags never
+mask the photometry itself) and non-finite/non-positive `VARIANCE`.
 
 ### `photutils` — 2-D residual background
 

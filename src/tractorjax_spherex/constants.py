@@ -21,8 +21,9 @@ ARCSEC2_TO_SR = (1.0 * u.arcsec**2).to_value(u.sr)
 # in mJy.
 IMG_SCALE = 1.0e9  # MJy -> mJy
 
-# Bit definitions from the L2 FLAGS extension header (matches the production
-# driver and the SPHEREx L2 documentation).
+# Bit definitions of the L2 FLAGS extension (SPHEREx Explanatory Supplement
+# v2.0, Table 16). Bits 20 and 22-29 are set by pipeline 6.5 and later; older
+# files leave them at zero.
 FLAG_BITS = {
     "TRANSIENT": 0,
     "OVERFLOW": 1,
@@ -39,23 +40,69 @@ FLAG_BITS = {
     "NONLINEAR": 15,
     "PERSIST": 17,
     "OUTLIER": 19,
+    "CROSSTALK": 20,
     "SOURCE": 21,
+    "GHOST": 22,
+    "GHOST_FPA": 23,
+    "GHOST_EXT": 24,
+    "STREAK": 25,
+    "BLOOM": 26,
+    "SNOWBALL": 27,
+    "HALO": 28,
+    "SATELLITE_HALO": 29,
 }
 
+
+def _bits(names):
+    out = 0
+    for name in names:
+        out |= 1 << FLAG_BITS[name]
+    return out
+
+
+# The two mask lists follow the SPHEREx pipeline and the IRSA photometry tool
+# (Explanatory Supplement v2.0, Sec. 3.3, "Flag usage").
+#
 # Flags that mark a pixel unusable for photometry (zeroed inverse variance).
+# OUTLIER is deliberately not here: the L2 outlier module flags pixels about
+# 2 sigma above their surroundings, only upward, and skips SOURCE pixels, which
+# cover catalog sources brighter than about 19 AB. Masking it in the fit removes
+# the upward fluctuations of every fainter source and biases its flux low (by
+# up to ~20% for sources a little fainter than the SOURCE limit).
 MASK_FLAGS = [
     "SUR_ERROR",
-    "PHANMISS",
     "NONFUNC",
     "MISSING_DATA",
     "HOT",
     "COLD",
+    "NONLINEAR",
+    "PERSIST",
+    "BLOOM",
+    "SNOWBALL",
+    "HALO",
+    "SATELLITE_HALO",
+]
+MASKBITS = _bits(MASK_FLAGS)
+
+# Flags excluded from the background estimate (on top of bad variance).
+BKG_MASK_FLAGS = [
+    "OVERFLOW",
+    "SUR_ERROR",
+    "NONFUNC",
+    "MISSING_DATA",
+    "HOT",
+    "COLD",
+    "NONLINEAR",
     "PERSIST",
     "OUTLIER",
+    "SOURCE",
+    "TRANSIENT",
+    "BLOOM",
+    "SNOWBALL",
+    "HALO",
+    "SATELLITE_HALO",
 ]
-MASKBITS = 0
-for _name in MASK_FLAGS:
-    MASKBITS |= 1 << FLAG_BITS[_name]
+BKG_MASKBITS = _bits(BKG_MASK_FLAGS)
 
 # Per-visit quality bits of the output column ``quality_flag`` (see
 # tractorjax_spherex.quality): a row with any bit set is left out of spectra.
@@ -69,8 +116,8 @@ QUALITY_BITS = {
 QUALITY_BAD_FIT = 1 << QUALITY_BITS["BAD_FIT"]
 QUALITY_NO_DATA = 1 << QUALITY_BITS["NO_DATA"]
 
-# Pixels flagged as belonging to a detected source (used only to mask the
-# background fit, never the photometry).
+# Pixels mapped to a known catalog source (part of BKG_MASKBITS; never masks the
+# photometry).
 SOURCE_BIT = 1 << FLAG_BITS["SOURCE"]
 
 # Fixed batch-shape caps (F2 policy) — the A2537 full-depth field maxima with

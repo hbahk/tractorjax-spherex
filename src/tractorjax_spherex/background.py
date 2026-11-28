@@ -16,11 +16,16 @@ import numpy as np
 from photutils.background import Background2D
 from scipy.interpolate import PchipInterpolator
 
-from .constants import MASKBITS, SOURCE_BIT
+from .constants import BKG_MASKBITS, SOURCE_BIT
 
 
-def build_background_mask(flg, var, maskbits=MASKBITS, source_bit=SOURCE_BIT):
-    """Pixels to exclude from a background fit: bad flags, sources, bad variance."""
+def build_background_mask(flg, var, maskbits=BKG_MASKBITS, source_bit=SOURCE_BIT):
+    """Pixels to exclude from a background fit: ``maskbits`` flags, sources, bad variance.
+
+    The default ``BKG_MASKBITS`` is the pipeline's background mask (bad pixels,
+    OUTLIER, SOURCE, TRANSIENT and the bloom/halo flags); ``source_bit`` is OR-ed
+    in on top so a custom ``maskbits`` still leaves sources out.
+    """
     bad = (flg & maskbits) != 0
     source = (flg & source_bit) != 0
     valid_var = np.isfinite(var) & (var > 0)
