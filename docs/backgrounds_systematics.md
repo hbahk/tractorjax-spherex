@@ -60,6 +60,16 @@ exception is a *synthetic* field with no airglow and few background pixels per
 source, where the profile fit can absorb source flux (the packaged offline demo
 sets `bkg_model="photutils"` for exactly that reason).
 
+The profile needs enough pixels: a wavelength bin is used only if it holds
+`bkg_cwave_min_per_bin` unmasked pixels, so a cutout needs well over
+`bkg_cwave_nbins × bkg_cwave_min_per_bin` (960 by default) of them. On small
+per-target stamps (15 × 15 = 225 pixels) no bin qualifies and the step reduces
+to subtracting the median of the unmasked pixels, a constant that the per-tile
+background term absorbs; `Background2D` with 10-pixel boxes likewise has at most
+one full box there. On such stamps the background model does not change the
+fluxes and does not remove the airglow stripe; the per-tile constant does the
+work. Use field-sized cutouts when the stripe matters.
+
 ```python
 PhotometryConfig(bkg_model="cwave+photutils",
                  bkg_cwave_nbins=48, bkg_cwave_min_per_bin=20)

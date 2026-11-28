@@ -8,7 +8,7 @@ campaign, so `PhotometryConfig()` with no arguments is the recommended setup:
 |---|---|---|
 | estimator | `solver="eigfloor"` | sign-free, calibrated errors, no faint-end bias ({doc}`solvers`) |
 | catalog depth | `fit_zmag_max=21` | fit only sources brighter than z-band AB 21: at full Legacy Survey depth the solve is under-determined and the paired scatter on common sources is ~1.3× wider ({doc}`catalogs`) |
-| background | `bkg_model="cwave+photutils"` | removes the He I 1.083 µm airglow stripe before the 2-D fit ({doc}`backgrounds_systematics`) |
+| background | `bkg_model="cwave+photutils"` | removes the He I 1.083 µm airglow stripe before the 2-D fit, on cutouts large enough to bin it ({doc}`backgrounds_systematics`) |
 | tiling | `tile_size=15`, `tile_halo=3`, a free constant per tile | the geometry every calibration was measured on ({doc}`how_it_works`) |
 | PSF | `psf_zone_interp=True`, `psf_core_shift="auto"` | zone-blended kernels, re-registered on their measured cores for the QR2 optical PSF (off costs 10–15 % on blends); the R7 effective PSF needs no shift |
 | execution | `precision="fp32"`, `pad_bucket=32`, `prefetch="thread"` | the error calibration was established at fp32; the rest is throughput only |

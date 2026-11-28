@@ -84,7 +84,9 @@ def fit_background_cwave(
     central wavelength (removing fixed-wavelength airglow lines such as the He I
     1.083 um geocoronal line, which the LVF maps onto iso-wavelength detector
     stripes), then runs the standard 2D background on the remainder. Falls back
-    to :func:`fit_background_photutils` when no CWAVE map is available.
+    to :func:`fit_background_photutils` when no CWAVE map is available. A bin is
+    used only with ``min_per_bin`` unmasked pixels, so on small stamps (15 x 15)
+    no bin qualifies and the profile reduces to the median of the unmasked pixels.
     """
     if cwave_map is None or img.size == 0:
         return fit_background_photutils(img, bkg, flg, var, box_size, filter_size)
