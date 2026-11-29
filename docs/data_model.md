@@ -111,15 +111,24 @@ the mJy/pixel space above, so no further unit conversion happens on output.
 (flags-bits)=
 ### FLAGS bits and masking
 
-`FLAG_BITS` in {mod}`tractorjax_spherex.constants` names the L2 bit positions.
-Two derived masks matter:
+`FLAG_BITS` in {mod}`tractorjax_spherex.constants` names the L2 bit positions
+(SPHEREx Explanatory Supplement v2.0, Table 16). The two derived masks follow the
+SPHEREx pipeline and the IRSA photometry tool (Supplement Sec. 3.3, "Flag usage"):
 
 - **`MASKBITS`** — the OR of `MASK_FLAGS`
-  (`SUR_ERROR`, `PHANMISS`, `NONFUNC`, `MISSING_DATA`, `HOT`, `COLD`,
-  `PERSIST`, `OUTLIER`). Pixels hitting any of these get zeroed inverse variance
-  and are excluded from photometry.
-- **`SOURCE_BIT`** (`SOURCE`, bit 21) — marks detected-source pixels. Used only
-  to mask the **background fit**, never the photometry itself.
+  (`SUR_ERROR`, `NONFUNC`, `MISSING_DATA`, `HOT`, `COLD`, `NONLINEAR`,
+  `PERSIST`, `BLOOM`, `SNOWBALL`, `HALO`, `SATELLITE_HALO`). Pixels hitting any
+  of these get zeroed inverse variance and are excluded from photometry.
+- **`BKG_MASKBITS`** — the OR of `BKG_MASK_FLAGS`: the fit flags plus
+  `OVERFLOW`, `OUTLIER`, `SOURCE` and `TRANSIENT`. These pixels are left out of
+  the **background estimate** only.
+
+`OUTLIER` (bit 19) is not a photometry mask. The L2 outlier module flags pixels
+about 2σ *above* their surroundings and skips `SOURCE` pixels, which cover only
+catalog sources brighter than about 19 AB. Masking it in the fit removes the
+upward fluctuations of every fainter source and biases its flux low, by up to
+~20% just below the `SOURCE` limit. Versions up to 0.3.3 did mask it (and
+`PHANMISS`); rerun faint-source photometry made with them.
 
 ## Per-source wavelength labeling
 

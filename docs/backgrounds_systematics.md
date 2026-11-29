@@ -13,9 +13,10 @@ Every model starts from the same base: the L2 **ZODI HDU** — the pipeline's
 zodiacal-light model of the cutout — is the initial background, and each model
 *refines it in place* (a model returns `zodi` plus its own correction, so the
 ZODI estimate is never discarded). Selection is `config.bkg_model`, one of
-`photutils`, `cwave+photutils`, `plane`, `none`. The fit always excludes bad
-pixels: flagged (`MASKBITS`), source-flagged (used only to mask the fit, never
-the photometry), and non-finite/non-positive `VARIANCE`.
+`photutils`, `cwave+photutils`, `plane`, `none`. The background fit always
+excludes the pixels in `BKG_MASKBITS` (bad pixels plus `OVERFLOW`, `OUTLIER`,
+`SOURCE` and `TRANSIENT`, as the SPHEREx pipeline does; these extra flags never
+mask the photometry itself) and non-finite/non-positive `VARIANCE`.
 
 ### `photutils` — 2-D residual background
 
@@ -58,6 +59,16 @@ on one real 15 px field the two models differ by p90 0.13% in flux. The
 exception is a *synthetic* field with no airglow and few background pixels per
 source, where the profile fit can absorb source flux (the packaged offline demo
 sets `bkg_model="photutils"` for exactly that reason).
+
+The profile needs enough pixels: a wavelength bin is used only if it holds
+`bkg_cwave_min_per_bin` unmasked pixels, so a cutout needs well over
+`bkg_cwave_nbins × bkg_cwave_min_per_bin` (960 by default) of them. On small
+per-target stamps (15 × 15 = 225 pixels) no bin qualifies and the step reduces
+to subtracting the median of the unmasked pixels, a constant that the per-tile
+background term absorbs; `Background2D` with 10-pixel boxes likewise has at most
+one full box there. On such stamps the background model does not change the
+fluxes and does not remove the airglow stripe; the per-tile constant does the
+work. Use field-sized cutouts when the stripe matters.
 
 ```python
 PhotometryConfig(bkg_model="cwave+photutils",
