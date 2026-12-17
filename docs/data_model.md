@@ -48,7 +48,7 @@ Bundles written before this keyword existed are read unchanged.
 `PSFKIND` says what kind of PSF the planes are, and the pipeline renders each
 kind the way it must be rendered. `'OPTICAL'` (QR2, pipeline 6.x; also the
 value assumed for bundles written before the keyword): the 10× plane with the
-detector pixel response deconvolved, which the engine 2×-downsamples to 5×,
+detector pixel response deconvolved, which the engine bins 2×2 to 5×,
 re-registers (`psf_core_shift`) and integrates over each native pixel.
 `'EPSF'` (QR3 and DR1, pipeline R7): the effective PSF of Anderson & King
 (2000), 5× and with the pixel response *included*, which the engine uses as

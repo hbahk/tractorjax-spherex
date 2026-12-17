@@ -101,63 +101,41 @@ def core_shift_applies(cfg, cutout: Cutout) -> bool:
 
 
 def downsample_psf_oversample2(psf):
-    """Downsample 2x while preserving center and total sum (10x -> 5x oversample).
+    """Pair-aligned 2x2 binning of an optical PSF plane (10x -> 5x oversample).
 
-    Lifted verbatim from the production driver so the 5x PSF stamp handed to both
-    backends is bit-identical to the reference pipeline.
+    Output sample ``m`` is the sum of input samples ``2m`` and ``2m + 1`` per
+    axis. These pairs nest inside the renderer's 5x5 blocks from the 5x grid to
+    native pixels, so ``bin5(bin2(plane))`` equals ``bin10(plane)``, the
+    pixel-integrated PSF, exactly. The total is preserved.
 
-    The strided quadrant slices only line up when each side length is
-    ``== 1 (mod 4)`` (true for the standard 101x101 SPHEREx PSF cube plane ->
-    51x51); guard other sizes with an actionable error instead of a bare NumPy
-    broadcast failure.
+    Binning moves the grid origin by half an input pixel, so every feature sits
+    0.05 native px more negative in the 5x stamp. ``psf_core_shift`` corrects
+    this together with the measured core offset
+    (:data:`~tractorjax_spherex.calib.DOWNSAMPLE_GRID_SHIFT_NATIVE`); with the
+    shift turned off, the 0.05 px remain.
+
+    Versions up to 0.4.0 used a center-preserving scheme instead: it sampled the
+    core on a non-uniform grid and smoothed the PSF, which lost about 1.5 % of
+    the amplitude, and the 0.05 px term above did not belong to it. On A2537 its
+    fluxes were up to 2 % and its errors 2 % too high. The R7 effective PSF
+    never passes through this function.
+
+    The plane must be square with a side ``== 1 (mod 4)`` (101 for the SPHEREx
+    cube). It is zero-padded by one sample at the end, which keeps the pairs
+    nested and makes the output side odd (51), as the engine requires.
     """
-    h, w = psf.shape
-    if h % 4 != 1 or w % 4 != 1:
+    a = np.asarray(psf, dtype=np.float64)
+    if a.ndim != 2 or a.shape[0] != a.shape[1] or a.shape[0] % 4 != 1:
         raise ValueError(
-            f"downsample_psf_oversample2 needs each PSF side length == 1 (mod 4) "
-            f"(e.g. 101); got shape {psf.shape}. The delivered SPHEREx PSF cube "
-            f"planes are 101x101; a different size is unexpected."
+            f"downsample_psf_oversample2 needs a square PSF with side length "
+            f"== 1 (mod 4) (e.g. 101); got shape {a.shape}. The delivered SPHEREx "
+            f"PSF cube planes are 101x101; a different size is unexpected."
         )
-    cy, cx = h // 2, w // 2
-    oh, ow = h // 2 + 1, w // 2 + 1
-    ocy, ocx = oh // 2, ow // 2
-
-    out = np.zeros((oh, ow), dtype=psf.dtype)
-    out[0:ocy, 0:ocx] = 0.25 * (
-        psf[0:cy:2, 0:cx:2]
-        + psf[1:cy:2, 0:cx:2]
-        + psf[0:cy:2, 1:cx:2]
-        + psf[1:cy:2, 1:cx:2]
-    )
-    out[0:ocy, ocx + 1 : ow] = 0.25 * (
-        psf[0:cy:2, cx + 1 : w : 2]
-        + psf[1:cy:2, cx + 1 : w : 2]
-        + psf[0:cy:2, cx + 2 : w : 2]
-        + psf[1:cy:2, cx + 2 : w : 2]
-    )
-    out[ocy + 1 : oh, 0:ocx] = 0.25 * (
-        psf[cy + 1 : h : 2, 0:cx:2]
-        + psf[cy + 2 : h : 2, 0:cx:2]
-        + psf[cy + 1 : h : 2, 1:cx:2]
-        + psf[cy + 2 : h : 2, 1:cx:2]
-    )
-    out[ocy + 1 : oh, ocx + 1 : ow] = 0.25 * (
-        psf[cy + 1 : h : 2, cx + 1 : w : 2]
-        + psf[cy + 2 : h : 2, cx + 1 : w : 2]
-        + psf[cy + 1 : h : 2, cx + 2 : w : 2]
-        + psf[cy + 2 : h : 2, cx + 2 : w : 2]
-    )
-    out[ocy, 0:ocx] = 0.5 * (psf[cy, 0:cx:2] + psf[cy, 1:cx:2])
-    out[ocy, ocx + 1 : ow] = 0.5 * (psf[cy, cx + 1 : w : 2] + psf[cy, cx + 2 : w : 2])
-    out[0:ocy, ocx] = 0.5 * (psf[0:cy:2, cx] + psf[1:cy:2, cx])
-    out[ocy + 1 : oh, ocx] = 0.5 * (psf[cy + 1 : h : 2, cx] + psf[cy + 2 : h : 2, cx])
-    out[ocy, ocx] = psf[cy, cx]
-
-    total = psf.sum()
-    out_sum = out.sum()
-    if out_sum != 0:
-        out *= total / out_sum
-    return out
+    m = a.shape[0] + 1
+    padded = np.zeros((m, m), dtype=np.float64)
+    padded[:-1, :-1] = a
+    out = padded.reshape(m // 2, 2, m // 2, 2).sum(axis=(1, 3))
+    return out.astype(np.asarray(psf).dtype, copy=False)
 
 
 def prepare_pixels(cutout: Cutout, config) -> PreparedPixels:
