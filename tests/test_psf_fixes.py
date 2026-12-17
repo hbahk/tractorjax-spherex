@@ -146,6 +146,51 @@ def test_calib_table_ships_and_loads():
     assert DOWNSAMPLE_GRID_SHIFT_NATIVE == pytest.approx(0.05)
 
 
+def test_psf_binning_nests_in_native_pixels():
+    """10x -> 5x -> native must equal 10x -> native exactly, for any kernel.
+
+    This is what makes the 5x stamp lossless. The center-preserving scheme used
+    up to 0.4.0 fails it: it smooths the core and loses ~1.5 % of the amplitude.
+    """
+    from tractorjax_spherex.prepare import downsample_psf_oversample2
+
+    plane = np.random.default_rng(3).random((101, 101))
+    stamp = downsample_psf_oversample2(plane)
+    assert stamp.shape == (51, 51)
+    assert stamp.sum() == pytest.approx(plane.sum(), rel=1e-12)
+
+    def block_sum(a, k):
+        n = -(-a.shape[0] // k) * k  # zero-pad at the end to whole blocks
+        b = np.zeros((n, n))
+        b[: a.shape[0], : a.shape[1]] = a
+        return b.reshape(n // k, k, n // k, k).sum(axis=(1, 3))
+
+    np.testing.assert_allclose(block_sum(stamp, 5), block_sum(plane, 10), rtol=1e-12)
+
+
+def test_psf_binning_grid_shift_is_the_calibrated_one():
+    """The binning moves the centroid by exactly the term the shift adds back."""
+    from tractorjax_spherex.calib import DOWNSAMPLE_GRID_SHIFT_NATIVE
+    from tractorjax_spherex.prepare import downsample_psf_oversample2
+
+    yy, xx = np.mgrid[:101, :101] - 50
+    plane = np.exp(-0.5 * (yy**2 + xx**2) / 8.0**2)
+    stamp = downsample_psf_oversample2(plane)
+    y5, x5 = np.mgrid[:51, :51] - 25
+    cy = (stamp * y5).sum() / stamp.sum() / 5  # native px
+    cx = (stamp * x5).sum() / stamp.sum() / 5
+    assert cy == pytest.approx(-DOWNSAMPLE_GRID_SHIFT_NATIVE, abs=1e-6)
+    assert cx == pytest.approx(-DOWNSAMPLE_GRID_SHIFT_NATIVE, abs=1e-6)
+
+
+@pytest.mark.parametrize("shape", [(100, 100), (103, 103), (101, 97)])
+def test_psf_binning_rejects_other_shapes(shape):
+    from tractorjax_spherex.prepare import downsample_psf_oversample2
+
+    with pytest.raises(ValueError, match="side length"):
+        downsample_psf_oversample2(np.ones(shape))
+
+
 def test_cross_backend_agreement_with_fixes(synth_field):
     """Both backends, both fixes on: fluxes still agree.
 

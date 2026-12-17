@@ -94,7 +94,8 @@ pixels, which is what makes their agreement a meaningful cross-check.
 pixels through the cutout WCS.
 {func}`~tractorjax_spherex.prepare.select_psf_native` picks the PSF-cube plane
 for the zone the source sits in (the SPHEREx PSF varies across the detector) and
-downsamples the delivered 10×-oversampled plane to a **5× stamp**.
+bins the delivered 10×-oversampled plane 2×2 to a **5× stamp** (the pairs nest
+in the native pixels, so nothing is lost; R7 effective PSFs are already 5×).
 
 **Why oversampled?** SPHEREx pixels are 6.15″ — the PSF is undersampled. If you
 convolved the PSF with a source at native resolution you would bias the flux. So
